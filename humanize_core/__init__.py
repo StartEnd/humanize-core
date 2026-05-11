@@ -24,6 +24,8 @@ from __future__ import annotations
 
 from ._format import LEVEL_KEYS, level_key, level_label
 from .combined import CombinedScore, combined_score
+from .iterative import IterativeResult, RoundResult, Verdict, iterative_polish
+from .judge import format_report, judge
 from .language_registry import (
     ENTRY_POINT_GROUP,
     LanguageAlreadyRegistered,
@@ -35,6 +37,7 @@ from .language_registry import (
     reset_for_tests,
     unregister_language,
 )
+from .postprocess import postprocess_humanize
 from .prompt import (
     JUDGE_PROMPT_EN,
     LOOP_JUDGE_PROMPT_EN,
@@ -79,6 +82,14 @@ __all__ = [
     # combined detector
     "CombinedScore",
     "combined_score",
+    # dispatchers
+    "postprocess_humanize",
+    "judge",
+    "format_report",
+    "iterative_polish",
+    "IterativeResult",
+    "RoundResult",
+    "Verdict",
     # EN placeholder templates (fallback until humanize-en plugin lands)
     "POSTPROCESS_PROMPT_EN",
     "JUDGE_PROMPT_EN",

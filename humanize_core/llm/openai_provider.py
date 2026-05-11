@@ -46,7 +46,7 @@ class OpenAIProvider(LLMProvider):
             from openai import OpenAI
         except ImportError as e:
             raise LLMConfigError(
-                "openai package not installed. Run: pip install 'humanize-zh[openai]'"
+                "openai package not installed. Run: pip install 'humanize-core[openai]'"
             ) from e
 
         api_key = api_key or os.environ.get("OPENAI_API_KEY")

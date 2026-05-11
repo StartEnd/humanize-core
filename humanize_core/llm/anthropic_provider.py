@@ -60,7 +60,7 @@ class AnthropicProvider(LLMProvider):
             from anthropic import Anthropic
         except ImportError as e:
             raise LLMConfigError(
-                "anthropic package not installed. Run: pip install 'humanize-zh[anthropic]'"
+                "anthropic package not installed. Run: pip install 'humanize-core[anthropic]'"
             ) from e
 
         auth_token = auth_token or os.environ.get("ANTHROPIC_AUTH_TOKEN")

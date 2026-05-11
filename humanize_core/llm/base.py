@@ -1,6 +1,6 @@
 """humanize_core.llm.base — LLM provider 抽象基类与异常体系
 
-This is the unified internal interface for all LLM calls in humanize-zh.
+This is the unified internal interface for all LLM calls in humanize-core.
 Every provider (OpenAI / Anthropic / OpenAI-Compat / Custom) implements LLMProvider.
 
 Core design:

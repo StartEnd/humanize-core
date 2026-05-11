@@ -99,6 +99,54 @@ def test_callable_exception_wrapped_as_provider_error() -> None:
         p.complete("x")
 
 
+# ─── Thin wrapper tests (cover humanize_core.llm.__init__) ────────────────
+
+
+def test_use_openai_constructs_and_sets_active(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``llm.use("openai", api_key=...)`` wires OpenAIProvider as active.
+
+    We stub out the ``openai.OpenAI`` constructor so the test works
+    without touching the network or requiring a real key.
+    """
+    import openai
+    monkeypatch.setattr(openai, "OpenAI", lambda **_kw: object())
+    p = llm.use("openai", api_key="sk-fake", model="gpt-4o-mini")
+    assert p.name == "openai"
+    assert llm.get_active() is p
+    llm.clear()
+
+
+def test_use_anthropic_constructs_and_sets_active(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``llm.use("anthropic", api_key=...)`` wires AnthropicProvider."""
+    import anthropic
+    monkeypatch.setattr(anthropic, "Anthropic", lambda **_kw: object())
+    p = llm.use("anthropic", api_key="sk-fake", model="claude-sonnet-4")
+    assert p.name == "anthropic"
+    assert llm.get_active() is p
+    llm.clear()
+
+
+def test_use_openai_compat_constructs_and_sets_active(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``llm.use_openai_compat(...)`` goes through OpenAI SDK under the hood."""
+    import openai
+    monkeypatch.setattr(openai, "OpenAI", lambda **_kw: object())
+    p = llm.use_openai_compat(
+        name="deepseek",
+        base_url="https://api.deepseek.com",
+        api_key="sk-fake",
+        model="deepseek-chat",
+    )
+    assert p.name == "deepseek"
+    assert llm.get_active() is p
+    llm.clear()
+
+
 def test_llm_response_fields_propagate() -> None:
     p = llm.use_callable(lambda x: "hi", name="m", model="m1")
     resp = p.complete("prompt")

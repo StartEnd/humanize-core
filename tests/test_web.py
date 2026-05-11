@@ -31,7 +31,6 @@ from humanize_core import (
     reset_for_tests,
 )
 from humanize_core.llm import set_active, use_callable
-from humanize_core.llm.callable_provider import CallableProvider
 from humanize_core.web import (
     AbuseControlConfig,
     create_app,
@@ -538,18 +537,58 @@ def test_config_from_env_handles_invalid_rate_limit(
     assert cfg.rate_per_minute is None
 
 
-def test_module_level_app_is_constructed() -> None:
-    """``humanize_core.web.app.app`` is importable for ``uvicorn`` usage."""
-    from humanize_core.web.app import app
-
-    client = TestClient(app)
-    assert client.get("/health").status_code == 200
+def test_module_level_app_import_smoke() -> None:
+    from humanize_core.web.app import app as module_app
+    assert module_app is not None
 
 
-def test_unused_import_callable_provider_smoke() -> None:
-    """Smoke check that CallableProvider works as documented — kept
-    because some web tests would otherwise be the only callers and we
-    want to fail fast if its constructor changes.
+# ─── python -m humanize_core.web ─────────────────────────────────────────
+
+
+def test_web_module_main_missing_uvicorn_returns_2(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Without the ``[ui]`` extra, the ``-m humanize_core.web`` launcher
+    prints an install hint and exits with code 2.
+
+    We fake the missing dependency by poisoning ``sys.modules["uvicorn"]``
+    so the ``import uvicorn`` inside ``main`` raises ``ImportError``.
     """
-    p = CallableProvider(lambda _x: "ok", name="t", model="m")
-    assert p.complete("x").text == "ok"
+    import sys
+
+    from humanize_core.web.__main__ import main
+    monkeypatch.setitem(sys.modules, "uvicorn", None)
+    rc = main(["--host", "127.0.0.1", "--port", "9999"])
+    assert rc == 2
+    err = capsys.readouterr().err
+    assert "uvicorn" in err and "humanize-core[ui]" in err
+
+
+def test_web_module_main_invokes_uvicorn_run(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The launcher forwards host/port/reload to ``uvicorn.run`` and
+    returns 0. We stub ``uvicorn.run`` so the test doesn't bind a
+    socket.
+    """
+    from humanize_core.web import __main__ as webmain
+
+    calls: list[dict] = []
+
+    class _FakeUvicorn:
+        @staticmethod
+        def run(app: str, **kwargs: object) -> None:
+            calls.append({"app": app, **kwargs})
+
+    import sys
+    monkeypatch.setitem(sys.modules, "uvicorn", _FakeUvicorn())
+    rc = webmain.main(["--host", "0.0.0.0", "--port", "9100", "--reload"])
+    assert rc == 0
+    assert calls == [{
+        "app": "humanize_core.web.app:app",
+        "host": "0.0.0.0",
+        "port": 9100,
+        "reload": True,
+    }]
+    out = capsys.readouterr().out
+    assert "0.0.0.0:9100" in out

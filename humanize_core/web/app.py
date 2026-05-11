@@ -178,20 +178,7 @@ def create_app(
     def api_languages() -> JSONResponse:
         return JSONResponse(_languages_state())
 
-    if templates is not None:
-        @app.get("/", response_class=HTMLResponse)
-        def index(request: Request) -> Any:
-            return templates.TemplateResponse(  # type: ignore[union-attr]
-                request,
-                "index.html",
-                {
-                    "version": __version__,
-                    "providers": _provider_state(),
-                    "languages": _languages_state(),
-                },
-            )
-
-    # ─── Detection ────────────────────────────────────────────────────────
+    # ─── Detection (always available) ────────────────────────────────────
 
     def _do_detect(text: str, lang: str, has_notes: bool) -> dict[str, Any]:
         profile = _resolve_lang_or_400(lang)
@@ -223,42 +210,6 @@ def create_app(
             },
         }
 
-    @app.post("/api/detect")
-    def api_detect(
-        text: str = Form(...),
-        lang: str = Form(...),
-        has_notes: bool = Form(False),
-    ) -> JSONResponse:
-        if not text.strip():
-            raise HTTPException(status_code=400, detail="text is empty")
-        return JSONResponse(_do_detect(text, lang, has_notes))
-
-    if templates is not None:
-        @app.post("/htmx/detect", response_class=HTMLResponse)
-        def htmx_detect(
-            request: Request,
-            text: str = Form(...),
-            lang: str = Form(...),
-            has_notes: bool = Form(False),
-        ) -> Any:
-            if not text.strip():
-                return templates.TemplateResponse(  # type: ignore[union-attr]
-                    request, "_error.html",
-                    {"message": "text is empty"}, status_code=400,
-                )
-            try:
-                result = _do_detect(text, lang, has_notes)
-            except HTTPException as e:
-                return templates.TemplateResponse(  # type: ignore[union-attr]
-                    request, "_error.html",
-                    {"message": e.detail}, status_code=e.status_code,
-                )
-            return templates.TemplateResponse(  # type: ignore[union-attr]
-                request, "_detect_result.html", {"r": result},
-            )
-
-    # ─── Polish ──────────────────────────────────────────────────────────
-
     def _do_polish(
         text: str, lang: str, scene: str, force_llm: bool = False,
     ) -> dict[str, Any]:
@@ -281,6 +232,16 @@ def create_app(
             payload["scores"] = None
         return payload
 
+    @app.post("/api/detect")
+    def api_detect(
+        text: str = Form(...),
+        lang: str = Form(...),
+        has_notes: bool = Form(False),
+    ) -> JSONResponse:
+        if not text.strip():
+            raise HTTPException(status_code=400, detail="text is empty")
+        return JSONResponse(_do_detect(text, lang, has_notes))
+
     @app.post("/api/polish")
     def api_polish(
         text: str = Form(...),
@@ -296,167 +257,6 @@ def create_app(
             return JSONResponse(_do_polish(text, lang, scene))
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e)) from e
-
-    if templates is not None:
-        @app.post("/htmx/polish", response_class=HTMLResponse)
-        def htmx_polish(
-            request: Request,
-            text: str = Form(...),
-            lang: str = Form(...),
-            scene: str = Form("analysis"),
-            force_llm: bool = Form(False),
-        ) -> Any:
-            if not text.strip():
-                return templates.TemplateResponse(  # type: ignore[union-attr]
-                    request, "_error.html",
-                    {"message": "text is empty"}, status_code=400,
-                )
-            err = _ensure_provider()
-            if err:
-                return templates.TemplateResponse(  # type: ignore[union-attr]
-                    request, "_error.html",
-                    {"message": err}, status_code=503,
-                )
-            try:
-                polished, after, before = postprocess_humanize(
-                    text, lang=lang, scene=scene, force_llm=force_llm,
-                )
-            except ValueError as e:
-                return templates.TemplateResponse(  # type: ignore[union-attr]
-                    request, "_error.html",
-                    {"message": str(e)}, status_code=400,
-                )
-            return templates.TemplateResponse(  # type: ignore[union-attr]
-                request, "_polish_result.html",
-                {
-                    "polished": polished,
-                    "before": before,
-                    "after": after,
-                    "lang": lang,
-                    "scene": scene,
-                    "len_before": len(text),
-                    "len_after": len(polished),
-                    "unchanged": polished == text,
-                    "force_llm": force_llm,
-                },
-            )
-
-        @app.post("/htmx/oneshot", response_class=HTMLResponse)
-        def htmx_oneshot(
-            request: Request,
-            text: str = Form(...),
-            lang: str = Form(...),
-            scene: str = Form("analysis"),
-            force_llm: bool = Form(False),
-        ) -> Any:
-            if not text.strip():
-                return templates.TemplateResponse(  # type: ignore[union-attr]
-                    request, "_error.html",
-                    {"message": "text is empty"}, status_code=400,
-                )
-            err = _ensure_provider()
-            if err:
-                return templates.TemplateResponse(  # type: ignore[union-attr]
-                    request, "_error.html",
-                    {"message": err}, status_code=503,
-                )
-            try:
-                polished, after, before = postprocess_humanize(
-                    text, lang=lang, scene=scene, force_llm=force_llm,
-                )
-            except ValueError as e:
-                return templates.TemplateResponse(  # type: ignore[union-attr]
-                    request, "_error.html",
-                    {"message": str(e)}, status_code=400,
-                )
-            return templates.TemplateResponse(  # type: ignore[union-attr]
-                request, "_oneshot_result.html",
-                {
-                    "polished": polished,
-                    "before": before,
-                    "after": after,
-                    "lang": lang,
-                    "scene": scene,
-                    "len_before": len(text),
-                    "len_after": len(polished),
-                    "unchanged": polished == text,
-                    "force_llm": force_llm,
-                },
-            )
-
-        @app.post("/htmx/oneshot-loop", response_class=HTMLResponse)
-        def htmx_oneshot_loop(
-            request: Request,
-            text: str = Form(...),
-            lang: str = Form(...),
-            scene: str = Form("analysis"),
-            rounds: int = Form(3),
-            target_ai_score: int = Form(30),
-            writer: str | None = Form(None),
-            judge_p: str | None = Form(None, alias="judge"),
-            allow_self_judge: bool = Form(False),
-        ) -> Any:
-            if not text.strip():
-                return templates.TemplateResponse(  # type: ignore[union-attr]
-                    request, "_error.html",
-                    {"message": "text is empty"}, status_code=400,
-                )
-            if writer is None or judge_p is None:
-                err = _ensure_provider()
-                if err:
-                    return templates.TemplateResponse(  # type: ignore[union-attr]
-                        request, "_error.html",
-                        {"message": err}, status_code=503,
-                    )
-            rounds_clamped = max(1, min(rounds, 5))  # bound LLM cost
-            target_clamped = max(0, min(target_ai_score, 100))
-            try:
-                result = iterative_polish(
-                    text,
-                    lang=lang,
-                    rounds=rounds_clamped,
-                    target_ai_score=target_clamped,
-                    scene=scene,
-                    writer_provider=writer,
-                    judge_provider=judge_p,
-                    allow_self_judge=allow_self_judge,
-                )
-            except ValueError as e:
-                return templates.TemplateResponse(  # type: ignore[union-attr]
-                    request, "_error.html",
-                    {"message": str(e)}, status_code=400,
-                )
-            first = next(
-                (r for r in result.rounds if r.ai_score is not None), None,
-            )
-            last = next(
-                (r for r in reversed(result.rounds) if r.ai_score is not None),
-                None,
-            )
-            delta_ai = (
-                (first.ai_score - last.ai_score)
-                if (
-                    first and last
-                    and first.ai_score is not None
-                    and last.ai_score is not None
-                )
-                else None
-            )
-            return templates.TemplateResponse(  # type: ignore[union-attr]
-                request, "_loop_result.html",
-                {
-                    "result": result,
-                    "first_round": first,
-                    "last_round": last,
-                    "delta_ai": delta_ai,
-                    "len_before": len(text),
-                    "len_after": len(result.final_text),
-                    "lang": lang,
-                    "scene": scene,
-                },
-            )
-
-    # ─── Judge ───────────────────────────────────────────────────────────
 
     @app.post("/api/judge")
     def api_judge(
@@ -481,39 +281,220 @@ def create_app(
         )
         return JSONResponse(result)
 
-    if templates is not None:
-        @app.post("/htmx/judge", response_class=HTMLResponse)
-        def htmx_judge(
-            request: Request,
-            text: str = Form(...),
-            lang: str = Form(...),
-            writer: str | None = Form(None),
-            judge_p: str | None = Form(None, alias="judge"),
-            allow_self_judge: bool = Form(False),
-        ) -> Any:
-            if not text.strip():
-                return templates.TemplateResponse(  # type: ignore[union-attr]
-                    request, "_error.html",
-                    {"message": "text is empty"}, status_code=400,
-                )
-            if judge_p is None:
-                err = _ensure_provider()
-                if err:
-                    return templates.TemplateResponse(  # type: ignore[union-attr]
-                        request, "_error.html",
-                        {"message": err}, status_code=503,
-                    )
-            result = run_judge(
+    # ─── HTMX routes (only when a templates dir is provided) ─────────────
+
+    if templates is None:
+        return app
+
+    # From here on ``templates`` is a non-None local — re-binding lets
+    # mypy narrow the closure captures and drops the per-callsite
+    # ``# type: ignore[union-attr]`` noise we'd otherwise need.
+    tpl: Jinja2Templates = templates
+
+    def _err(
+        request: Request, message: str, status: int = 400,
+    ) -> HTMLResponse:
+        """Render the ``_error.html`` fragment with the given status.
+
+        Centralised because the original implementation duplicated this
+        4-line ``TemplateResponse(...)`` block eight times across the
+        HTMX endpoints. Future i18n or styling tweaks now have a
+        single edit site.
+        """
+        return tpl.TemplateResponse(
+            request, "_error.html", {"message": message}, status_code=status,
+        )
+
+    def _provider_error_or_none(request: Request) -> HTMLResponse | None:
+        """Return an HTMX error response if no LLM provider is active,
+        else ``None``. Lets callers write ``if (r := ...): return r``.
+        """
+        err = _ensure_provider()
+        return _err(request, err, 503) if err else None
+
+    @app.get("/", response_class=HTMLResponse)
+    def index(request: Request) -> Any:
+        return tpl.TemplateResponse(
+            request, "index.html",
+            {
+                "version": __version__,
+                "providers": _provider_state(),
+                "languages": _languages_state(),
+            },
+        )
+
+    @app.post("/htmx/detect", response_class=HTMLResponse)
+    def htmx_detect(
+        request: Request,
+        text: str = Form(...),
+        lang: str = Form(...),
+        has_notes: bool = Form(False),
+    ) -> Any:
+        if not text.strip():
+            return _err(request, "text is empty", 400)
+        try:
+            result = _do_detect(text, lang, has_notes)
+        except HTTPException as e:
+            return _err(request, str(e.detail), e.status_code)
+        return tpl.TemplateResponse(
+            request, "_detect_result.html", {"r": result},
+        )
+
+    def _render_polish_via(
+        request: Request,
+        result_template: str,
+        text: str,
+        lang: str,
+        scene: str,
+        force_llm: bool,
+    ) -> Any:
+        """Shared backend for ``/htmx/polish`` and ``/htmx/oneshot``.
+
+        Both endpoints ran identical text validation → provider check →
+        ``postprocess_humanize`` → ``TemplateResponse`` chains; the
+        only differences were the result-template name and (vestigially)
+        the section heading in the template itself. Collapsing them
+        here keeps the two view layers in lockstep.
+        """
+        if not text.strip():
+            return _err(request, "text is empty", 400)
+        if (r := _provider_error_or_none(request)) is not None:
+            return r
+        try:
+            polished, after, before = postprocess_humanize(
+                text, lang=lang, scene=scene, force_llm=force_llm,
+            )
+        except ValueError as e:
+            return _err(request, str(e), 400)
+        return tpl.TemplateResponse(
+            request, result_template,
+            {
+                "polished": polished,
+                "before": before,
+                "after": after,
+                "lang": lang,
+                "scene": scene,
+                "len_before": len(text),
+                "len_after": len(polished),
+                "unchanged": polished == text,
+                "force_llm": force_llm,
+            },
+        )
+
+    @app.post("/htmx/polish", response_class=HTMLResponse)
+    def htmx_polish(
+        request: Request,
+        text: str = Form(...),
+        lang: str = Form(...),
+        scene: str = Form("analysis"),
+        force_llm: bool = Form(False),
+    ) -> Any:
+        return _render_polish_via(
+            request, "_polish_result.html", text, lang, scene, force_llm,
+        )
+
+    @app.post("/htmx/oneshot", response_class=HTMLResponse)
+    def htmx_oneshot(
+        request: Request,
+        text: str = Form(...),
+        lang: str = Form(...),
+        scene: str = Form("analysis"),
+        force_llm: bool = Form(False),
+    ) -> Any:
+        return _render_polish_via(
+            request, "_oneshot_result.html", text, lang, scene, force_llm,
+        )
+
+    @app.post("/htmx/oneshot-loop", response_class=HTMLResponse)
+    def htmx_oneshot_loop(
+        request: Request,
+        text: str = Form(...),
+        lang: str = Form(...),
+        scene: str = Form("analysis"),
+        rounds: int = Form(3),
+        target_ai_score: int = Form(30),
+        writer: str | None = Form(None),
+        judge_p: str | None = Form(None, alias="judge"),
+        allow_self_judge: bool = Form(False),
+    ) -> Any:
+        if not text.strip():
+            return _err(request, "text is empty", 400)
+        # Skip the provider check only when *both* writer and judge
+        # are explicitly named (then resolve_provider does the work);
+        # otherwise we need an active provider to fall back to.
+        if (
+            (writer is None or judge_p is None)
+            and (r := _provider_error_or_none(request)) is not None
+        ):
+            return r
+        rounds_clamped = max(1, min(rounds, 5))  # bound LLM cost
+        target_clamped = max(0, min(target_ai_score, 100))
+        try:
+            result = iterative_polish(
                 text,
                 lang=lang,
-                writer_provider=writer or None,
+                rounds=rounds_clamped,
+                target_ai_score=target_clamped,
+                scene=scene,
+                writer_provider=writer,
                 judge_provider=judge_p,
                 allow_self_judge=allow_self_judge,
             )
-            return templates.TemplateResponse(  # type: ignore[union-attr]
-                request, "_judge_result.html",
-                {"r": result},
+        except ValueError as e:
+            return _err(request, str(e), 400)
+        first = next(
+            (r for r in result.rounds if r.ai_score is not None), None,
+        )
+        last = next(
+            (r for r in reversed(result.rounds) if r.ai_score is not None),
+            None,
+        )
+        delta_ai = (
+            (first.ai_score - last.ai_score)
+            if (
+                first and last
+                and first.ai_score is not None
+                and last.ai_score is not None
             )
+            else None
+        )
+        return tpl.TemplateResponse(
+            request, "_loop_result.html",
+            {
+                "result": result,
+                "first_round": first,
+                "last_round": last,
+                "delta_ai": delta_ai,
+                "len_before": len(text),
+                "len_after": len(result.final_text),
+                "lang": lang,
+                "scene": scene,
+            },
+        )
+
+    @app.post("/htmx/judge", response_class=HTMLResponse)
+    def htmx_judge(
+        request: Request,
+        text: str = Form(...),
+        lang: str = Form(...),
+        writer: str | None = Form(None),
+        judge_p: str | None = Form(None, alias="judge"),
+        allow_self_judge: bool = Form(False),
+    ) -> Any:
+        if not text.strip():
+            return _err(request, "text is empty", 400)
+        if judge_p is None and (r := _provider_error_or_none(request)) is not None:
+            return r
+        result = run_judge(
+            text,
+            lang=lang,
+            writer_provider=writer or None,
+            judge_provider=judge_p,
+            allow_self_judge=allow_self_judge,
+        )
+        return tpl.TemplateResponse(
+            request, "_judge_result.html", {"r": result},
+        )
 
     return app
 

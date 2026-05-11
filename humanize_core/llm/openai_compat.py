@@ -63,7 +63,7 @@ class OpenAICompatProvider(LLMProvider):
         except ImportError as e:
             raise LLMConfigError(
                 "openai package required for OpenAI-compatible providers. "
-                "Run: pip install 'humanize-zh[openai]'"
+                "Run: pip install 'humanize-core[openai]'"
             ) from e
 
         if not name:
