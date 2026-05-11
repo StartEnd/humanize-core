@@ -34,7 +34,7 @@ dev = [
 ]
 all = ["humanize-core[openai,anthropic,ui]"]
 
-# [project.scripts] is wired in P2.6 when humanize_core.cli.main lands.
+# [project.scripts] is wired in P2.7 when humanize_core.cli.main lands.
 
 [project.urls]
 Repository = "https://github.com/song/humanize-core"
@@ -47,7 +47,8 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["humanize_core"]
 
-# Force-include for web templates is added in P2.7 when web/ lands.
+# humanize-core ships no templates — each language plugin ships its
+# own Jinja2 templates dir and passes it to ``create_app(templates_dir=)``.
 
 [tool.ruff]
 line-length = 120
