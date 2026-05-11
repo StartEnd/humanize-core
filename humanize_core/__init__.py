@@ -7,7 +7,9 @@ v0.1.0a1 codebase. It owns:
   ``ReplacementsTable`` / ``PromptPack`` / ``LanguageProfile``)
 - the language registry (``register_language`` / ``get_language``)
 - the LLM provider layer (``humanize_core.llm``)
-- the polish / judge / iterative dispatchers                  [P2.3-P2.5]
+- the level-label formatter (``humanize_core._format.level_label``)
+- the rule+ngram aggregator (``humanize_core.combined_score``)
+- the polish / judge / iterative dispatchers                  [P2.4-P2.5]
 - the ``humanize`` CLI and the FastAPI Web UI                 [P2.6-P2.7]
 
 Each language ships as a separate plugin package (e.g. ``humanize-zh``)
@@ -20,6 +22,8 @@ moves modules across from ``humanize-zh``.
 """
 from __future__ import annotations
 
+from ._format import LEVEL_KEYS, level_key, level_label
+from .combined import CombinedScore, combined_score
 from .language_registry import (
     ENTRY_POINT_GROUP,
     LanguageAlreadyRegistered,
@@ -63,4 +67,11 @@ __all__ = [
     "register_language",
     "reset_for_tests",
     "unregister_language",
+    # formatting
+    "LEVEL_KEYS",
+    "level_key",
+    "level_label",
+    # combined detector
+    "CombinedScore",
+    "combined_score",
 ]
