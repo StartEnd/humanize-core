@@ -35,6 +35,11 @@ from .language_registry import (
     reset_for_tests,
     unregister_language,
 )
+from .prompt import (
+    JUDGE_PROMPT_EN,
+    LOOP_JUDGE_PROMPT_EN,
+    POSTPROCESS_PROMPT_EN,
+)
 from .protocols import (
     Detector,
     LanguageProfile,
@@ -74,4 +79,8 @@ __all__ = [
     # combined detector
     "CombinedScore",
     "combined_score",
+    # EN placeholder templates (fallback until humanize-en plugin lands)
+    "POSTPROCESS_PROMPT_EN",
+    "JUDGE_PROMPT_EN",
+    "LOOP_JUDGE_PROMPT_EN",
 ]
