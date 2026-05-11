@@ -6,9 +6,9 @@ v0.1.0a1 codebase. It owns:
 - the protocol / plugin contracts (``Detector`` / ``NgramEngine`` /
   ``ReplacementsTable`` / ``PromptPack`` / ``LanguageProfile``)
 - the language registry (``register_language`` / ``get_language``)
-- the LLM provider layer (``humanize_core.llm``)
-- the polish / judge / iterative dispatchers
-- the ``humanize`` CLI and the FastAPI Web UI
+- the LLM provider layer (``humanize_core.llm``)              [P2.2]
+- the polish / judge / iterative dispatchers                  [P2.3-P2.5]
+- the ``humanize`` CLI and the FastAPI Web UI                 [P2.6-P2.7]
 
 Each language ships as a separate plugin package (e.g. ``humanize-zh``)
 that registers a ``LanguageProfile`` either via direct
@@ -20,8 +20,47 @@ moves modules across from ``humanize-zh``.
 """
 from __future__ import annotations
 
+from .language_registry import (
+    ENTRY_POINT_GROUP,
+    LanguageAlreadyRegistered,
+    UnknownLanguage,
+    get_language,
+    list_languages,
+    list_profiles,
+    register_language,
+    reset_for_tests,
+    unregister_language,
+)
+from .protocols import (
+    Detector,
+    LanguageProfile,
+    NgramEngine,
+    NgramScoreResult,
+    PromptPack,
+    ReplacementsTable,
+    RuleScoreResult,
+)
+
 __version__ = "0.1.0a1"
 
 __all__ = [
     "__version__",
+    # protocols
+    "Detector",
+    "NgramEngine",
+    "NgramScoreResult",
+    "PromptPack",
+    "ReplacementsTable",
+    "RuleScoreResult",
+    "LanguageProfile",
+    # registry
+    "ENTRY_POINT_GROUP",
+    "LanguageAlreadyRegistered",
+    "UnknownLanguage",
+    "get_language",
+    "list_languages",
+    "list_profiles",
+    "register_language",
+    "reset_for_tests",
+    "unregister_language",
 ]
