@@ -245,4 +245,86 @@ def judge(
     return result
 
 
-__all__ = ["judge"]
+def format_report(result: dict[str, Any]) -> str:
+    """Render a :func:`judge` result dict as a human-readable Markdown report.
+
+    The output is plain English — language plugins can ship their own
+    localized formatter (e.g. ``humanize_zh.judge.format_report``
+    preserves the original ZH wording). The CLI defaults to this
+    framework formatter when no plugin override is wired.
+
+    Error envelopes (``_error`` / ``_parse_error``) get short
+    single-line renderings so they're visible in terminal output;
+    well-formed verdicts produce a six-section report (publishable
+    headline → best theses → worst AI sections → unsupported
+    claims → template smells → fake human details → rewrite brief →
+    meta line).
+    """
+    if "_error" in result:
+        return f"[judge] error: {result['_error']}"
+    if "_parse_error" in result:
+        raw = result.get("_raw", "")
+        return f"[judge] JSON parse failed: {result['_parse_error']}\n\nraw:\n{raw}"
+
+    lines: list[str] = []
+    publishable = bool(result.get("publishable", False))
+    headline = "PUBLISHABLE" if publishable else "NEEDS REVISION"
+    lines.append(f"## Editorial verdict: {headline}")
+    lines.append("")
+
+    if best := result.get("best_theses"):
+        lines.append(f"### Strongest claims ({len(best)})")
+        for t in best:
+            lines.append(f"- {t}")
+        lines.append("")
+
+    if worst := result.get("worst_ai_sections"):
+        lines.append(f"### Most AI-flavored sections ({len(worst)})")
+        for w in worst:
+            if isinstance(w, dict):
+                para = w.get("para", "?")
+                reason = w.get("reason", "?")
+                lines.append(f"- \"{para}...\" — {reason}")
+            else:
+                lines.append(f"- {w}")
+        lines.append("")
+
+    if claims := result.get("unsupported_claims"):
+        lines.append(f"### Unsupported claims ({len(claims)})")
+        for c in claims:
+            if isinstance(c, dict):
+                claim = c.get("claim", "?")
+                missing = c.get("missing_evidence", "?")
+                lines.append(f"- \"{claim}\" missing: {missing}")
+            else:
+                lines.append(f"- {c}")
+        lines.append("")
+
+    if smell := result.get("template_smell"):
+        lines.append(f"### Template smells ({len(smell)})")
+        for s in smell:
+            lines.append(f"- {s}")
+        lines.append("")
+
+    if fake := result.get("fake_human_details"):
+        lines.append(f"### Fabricated human details ({len(fake)}) [HIGH RISK]")
+        for f in fake:
+            lines.append(f"- {f}")
+        lines.append("")
+
+    if brief := result.get("rewrite_brief"):
+        lines.append("### Rewrite brief")
+        lines.append(brief)
+
+    if meta := result.get("_meta"):
+        lines.append("")
+        lines.append(
+            f"---\n*judge: {meta.get('judge_provider')} | "
+            f"writer: {meta.get('writer_provider')} | "
+            f"article: {meta.get('article_length', 0):,} chars*"
+        )
+
+    return "\n".join(lines)
+
+
+__all__ = ["format_report", "judge"]

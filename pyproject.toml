@@ -34,7 +34,8 @@ dev = [
 ]
 all = ["humanize-core[openai,anthropic,ui]"]
 
-# [project.scripts] is wired in P2.7 when humanize_core.cli.main lands.
+[project.scripts]
+humanize = "humanize_core.cli.main:main"
 
 [project.urls]
 Repository = "https://github.com/song/humanize-core"
