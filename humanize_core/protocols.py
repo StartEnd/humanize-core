@@ -39,7 +39,7 @@ Keep the contract neutral; let plugins format strings inside their own
 """
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol, runtime_checkable
 
@@ -239,6 +239,22 @@ class PromptPack:
     rules_section: str
     """Standalone rules block that callers can inject into a custom
     writing prompt (see ``examples/04_inject_rules_into_prompt.py``)."""
+
+    writer_prompt_builder: Callable[..., str] | None = None
+    """Optional callable that assembles the *full* writer prompt.
+
+    When set, ``humanize_core.postprocess.postprocess_humanize`` and
+    ``humanize_core.iterative.iterative_polish`` call this instead of
+    ``writer_user_template.format(ARTICLE=...)``. It receives the
+    keyword arguments ``article: str``, ``violations: Sequence[Any]``,
+    ``scene: str``, ``aggressive: bool`` and must return the rendered
+    prompt string.
+
+    Plugins use this when naive ``str.format`` is not expressive enough
+    — e.g. the ZH plugin needs to inject scene-specific rule lists and
+    swap to a different template when ``aggressive=True``. EN-style
+    plugins that ship a single template can leave this as ``None``.
+    """
 
 
 @dataclass(frozen=True)
