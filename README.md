@@ -7,14 +7,15 @@ as a separate plugin package that registers a `LanguageProfile`.
 
 ## Status
 
-**Phase 2 — alpha**. Framework feature-complete; awaiting publication
-to TestPyPI alongside the first plugin (`humanize-zh 0.2.0a1`).
+**`0.1.0a1` — published to TestPyPI.** Framework feature-complete.
+Two plugins ship against this version:
 
-The package is the framework half of the
-[`humanize-zh`](https://github.com/song/humanize-zh) v0.1.0a1 codebase,
-extracted so sibling plugins (e.g. an English `humanize-en` package) can
-share the rule + ngram + LLM-polish + iterative loop + Web UI machinery.
-See `humanize-zh/docs/plan-multilang.md` for the full roadmap.
+- [`humanize-zh`](../humanize-zh/) — Chinese AI-text humanizer (standalone UI, ZH rules + n-gram)
+- [`humanize-en`](../humanize-en/) — English AI-text humanizer (M1–M11 complete, HTMX UI live)
+
+The package was extracted from the `humanize-zh` v0.1.0a1 codebase so
+sibling plugins can share the rule + n-gram + LLM-polish + iterative
+loop + Web UI (HTMX factory) machinery without duplicating it.
 
 ## Architecture
 
