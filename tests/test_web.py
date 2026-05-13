@@ -76,10 +76,20 @@ class _ContentAwareDetector:
 
 @pytest.fixture
 def clean_state(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """Reset registry + LLM-active around each test and isolate env."""
+    """Reset registry + LLM-active around each test and isolate env.
+
+    Also forces ``_DISCOVERY_DONE = True`` after the registry reset so
+    the next ``list_languages``/``get_language`` call doesn't trigger
+    entry-point auto-discovery and silently re-register sibling
+    plugins (e.g. ``humanize-zh`` installed in the same venv).
+    """
+    from humanize_core import language_registry as reg
+
     monkeypatch.delenv("HUMANIZE_CORE_WEB_TOKEN", raising=False)
     monkeypatch.delenv("HUMANIZE_CORE_WEB_RATE_LIMIT_PER_MINUTE", raising=False)
     reset_for_tests()
+    with reg._LOCK:
+        reg._DISCOVERY_DONE = True
     set_active(None)
     yield
     reset_for_tests()

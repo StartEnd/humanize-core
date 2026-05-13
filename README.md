@@ -167,7 +167,7 @@ pip install humanize-zh                # ZH detection + rules + templates
 
 ```bash
 uv sync --extra dev --extra ui --extra openai --extra anthropic
-make test           # 256 tests, ~90% coverage
+make test           # 260 tests, ~92% coverage
 make lint           # ruff
 make typecheck      # mypy
 ```

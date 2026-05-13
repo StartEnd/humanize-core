@@ -38,8 +38,8 @@ all = ["humanize-core[openai,anthropic,ui]"]
 humanize = "humanize_core.cli.main:main"
 
 [project.urls]
-Repository = "https://github.com/song/humanize-core"
-Issues = "https://github.com/song/humanize-core/issues"
+Repository = "https://github.com/StartEnd/humanize-core"
+Issues = "https://github.com/StartEnd/humanize-core/issues"
 
 [build-system]
 requires = ["hatchling"]
@@ -90,18 +90,16 @@ exclude = [
     "dist/",
 ]
 
-# Public-facing API: full strict. Modules are added as P2.x brings
-# them over from humanize-zh.
-# [[tool.mypy.overrides]]
-# module = [
-#     "humanize_core.llm.*",
-#     "humanize_core.postprocess",
-#     "humanize_core.judge",
-#     "humanize_core.cli.*",
-#     "humanize_core.web.*",
-# ]
-# disallow_untyped_defs = true
-# warn_return_any = true
+[[tool.mypy.overrides]]
+module = [
+    "humanize_core.llm.*",
+    "humanize_core.postprocess",
+    "humanize_core.judge",
+    "humanize_core.cli.*",
+    "humanize_core.web.*",
+]
+disallow_untyped_defs = true
+warn_return_any = true
 
 [[tool.mypy.overrides]]
 module = ["openai.*", "anthropic.*"]

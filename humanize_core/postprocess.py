@@ -229,7 +229,36 @@ def _build_writer_prompt(
             scene=scene,
             aggressive=aggressive,
         )
-    return profile.prompt_pack.writer_user_template.format(ARTICLE=article)
+    # Fallback: naive ``str.format`` substitution. The PromptPack
+    # docstring promises four placeholder names — substitute each
+    # *only* if the template contains it, so plugins using a strict
+    # subset (e.g. just ``{ARTICLE}``) don't trip ``KeyError`` on the
+    # placeholders they did not claim. ``{ARTICLE}`` is supported as
+    # an alias for ``{text}`` for back-compat with v0.1.0a1 ZH.
+    template = profile.prompt_pack.writer_user_template
+    aggressive_block = "[aggressive rewrite mode]" if aggressive else ""
+    violations_text = "\n".join(
+        f"- {getattr(v, 'category', '')}.{getattr(v, 'rule', '')}: {getattr(v, 'sample', '')}"
+        for v in (violations or [])
+    )
+    substitutions = {
+        "ARTICLE": article,
+        "text": article,
+        "scene": scene,
+        "violations": violations_text,
+        "aggressive_block": aggressive_block,
+    }
+    # ``str.format_map`` with a defaultdict-style fallback would be
+    # cleaner but would also paper over plugin typos. We instead
+    # substitute placeholders one at a time, matching only what the
+    # template explicitly references — typos surface as un-rendered
+    # ``{whatever}`` literals in the output (visible to the plugin author).
+    rendered = template
+    for key, value in substitutions.items():
+        token = "{" + key + "}"
+        if token in rendered:
+            rendered = rendered.replace(token, str(value))
+    return rendered
 
 
 # ─── LLM dispatch ────────────────────────────────────────────────────────

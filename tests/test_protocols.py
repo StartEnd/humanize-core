@@ -138,11 +138,21 @@ def _make_profile(code: str = "xx", *, with_ngram: bool = True) -> LanguageProfi
 def clean_registry():
     """Reset the registry around each test.
 
-    Unlike the humanize-zh fixture (which has to preserve the
-    auto-registered ZH profile), humanize-core has no built-in
-    languages, so a straightforward ``reset_for_tests`` suffices.
+    The fixture also forces ``_DISCOVERY_DONE = True`` after the
+    reset. Without it, the next ``get_language`` / ``list_languages``
+    call triggers entry-point auto-discovery — which silently picks
+    up ``humanize-zh`` (or any other plugin) installed in the same
+    virtualenv and re-registers their profiles. Tests that assert
+    "registry is empty here" or "registry contains exactly N codes"
+    would then fail intermittently depending on the dev's local
+    install layout. Tests exercising discovery itself flip the flag
+    back to ``False`` themselves.
     """
+    from humanize_core import language_registry as reg
+
     reset_for_tests()
+    with reg._LOCK:
+        reg._DISCOVERY_DONE = True
     yield
     reset_for_tests()
 
@@ -394,6 +404,11 @@ def test_entry_point_group_constant_is_stable() -> None:
 
 def test_discovery_loads_profile_from_callable_entry_point(clean_registry) -> None:
     """Plugins ship either a LanguageProfile or a zero-arg factory."""
+    # ``clean_registry`` parks discovery=done; opt back in for this test.
+    from humanize_core import language_registry as reg
+    with reg._LOCK:
+        reg._DISCOVERY_DONE = False
+
     profile = _make_profile("xx")
     fake_ep = MagicMock()
     fake_ep.name = "xx"
@@ -411,6 +426,10 @@ def test_discovery_loads_profile_from_callable_entry_point(clean_registry) -> No
 
 def test_discovery_skips_broken_entry_points(clean_registry) -> None:
     """One broken plugin must not crash discovery for other plugins."""
+    from humanize_core import language_registry as reg
+    with reg._LOCK:
+        reg._DISCOVERY_DONE = False
+
     good_profile = _make_profile("xx")
     good_ep = MagicMock()
     good_ep.name = "xx"
@@ -432,6 +451,10 @@ def test_discovery_skips_broken_entry_points(clean_registry) -> None:
 
 def test_discovery_runs_only_once_per_process(clean_registry) -> None:
     """Repeated lookups must not re-trigger entry-point scanning."""
+    from humanize_core import language_registry as reg
+    with reg._LOCK:
+        reg._DISCOVERY_DONE = False
+
     call_count = {"n": 0}
 
     def fake_eps(group: str = ""):
@@ -460,6 +483,11 @@ def test_discovery_publishes_profiles_atomically(clean_registry) -> None:
     """
     import threading
     import time
+
+    # ``clean_registry`` parks discovery=done; opt back in for this test.
+    from humanize_core import language_registry as reg
+    with reg._LOCK:
+        reg._DISCOVERY_DONE = False
 
     profile = _make_profile("xx")
     discovery_started = threading.Event()

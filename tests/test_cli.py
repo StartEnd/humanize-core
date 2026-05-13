@@ -40,9 +40,19 @@ from tests.test_protocols import _make_profile, _StubRuleResult  # type: ignore[
 
 @pytest.fixture
 def clean_state(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """Reset registry + LLM-active + relevant env vars around each test."""
+    """Reset registry + LLM-active + relevant env vars around each test.
+
+    Also forces ``_DISCOVERY_DONE = True`` after the registry reset so
+    the next ``list_languages``/``get_language`` call doesn't trigger
+    entry-point auto-discovery and silently re-register sibling
+    plugins (e.g. ``humanize-zh`` installed in the same venv).
+    """
+    from humanize_core import language_registry as reg
+
     monkeypatch.setenv("HUMANIZE_CORE_NO_DOTENV", "1")
     reset_for_tests()
+    with reg._LOCK:
+        reg._DISCOVERY_DONE = True
     set_active(None)
     yield
     reset_for_tests()
